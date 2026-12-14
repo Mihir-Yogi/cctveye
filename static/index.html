@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c0e" />
+  <meta name="description" content="CCTV Eye finds every person and vehicle in a video recording and shows when they appear." />
+  <title>CCTV Eye</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f8cff'/%3E%3Cpath d='M6 16s4-7 10-7 10 7 10 7-4 7-10 7S6 16 6 16z' fill='none' stroke='white' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='white'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --surface: #131418;
+      --surface-2: #1a1c21;
+      --border: #262930;
+      --border-strong: #353943;
+      --text: #e9eaec;
+      --muted: #8d929b;
+      --faint: #5d626b;
+      --accent: #4f8cff;
+      --accent-soft: rgba(79, 140, 255, .12);
+      --danger: #ff6b6b;
+      --person: #f5b83d;
+      --vehicle: #5fcf80;
+      --radius: 12px;
+      --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; color: inherit; }
+    a { color: inherit; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ---------- header ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 12, 14, .85); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1240px; margin: 0 auto; height: 60px; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; text-decoration: none; }
+    .brand svg { flex: none; }
+    .brand small { color: var(--muted); font-weight: 450; font-size: 13px; padding-left: 10px; border-left: 1px solid var(--border); }
+    .nav { display: flex; gap: 8px; }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--surface-2); font-weight: 550; font-size: 14px; cursor: pointer;
+      text-decoration: none; white-space: nowrap; transition: background .15s, border-color .15s;
+    }
+    .btn:hover { background: #23262d; border-color: #444955; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #3f7df2; border-color: #3f7df2; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text); border-color: transparent; }
+
+    main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 72px; }
+
+    /* ---------- upload screen ---------- */
+    .intro { max-width: 760px; margin: 24px auto 0; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; margin-bottom: 18px;
+    }
+    .eyebrow b { width: 6px; height: 6px; border-radius: 50%; background: var(--vehicle); }
+    h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; letter-spacing: -.025em; margin: 0 0 14px; font-weight: 700; }
+    .lead { color: var(--muted); font-size: clamp(15px, 2vw, 17px); margin: 0 auto 32px; max-width: 560px; }
+
+    .dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      min-height: 240px; padding: 32px 20px; text-align: center; cursor: pointer;
+      border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface);
+      transition: border-color .15s, background .15s;
+    }
+    .dropzone:hover, .dropzone.dragging { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone .icon {
+      width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center;
+      background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 6px;
+    }
+    .dropzone strong { font-size: 16px; font-weight: 600; }
+    .dropzone span { color: var(--muted); font-size: 14px; }
+    .dropzone .link { color: var(--accent); }
+
+    .file-card {
+      display: flex; align-items: center; gap: 16px; padding: 14px; text-align: left;
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+    }
+    .file-card video {
+      width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; flex: none;
+    }
+    .file-card .details { flex: 1; min-width: 0; }
+    .file-card .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-card .meta { color: var(--muted); font-size: 13px; }
+    .file-card .actions { display: flex; gap: 8px; flex: none; }
+
+    .progress { margin-top: 12px; }
+    .progress-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 8px; }
+    .progress-head .stage { font-weight: 550; }
+    .progress-head .time { color: var(--muted); font-family: var(--mono); }
+    .bar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; position: relative; }
+    .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .2s; }
+    .bar.indeterminate i { width: 35%; position: absolute; animation: slide 1.3s ease-in-out infinite; }
+    @keyframes slide { from { left: -35%; } to { left: 100%; } }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+    .alert {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px; text-align: left; font-size: 14px;
+      background: rgba(255, 107, 107, .08); border: 1px solid rgba(255, 107, 107, .3); color: #ffb3b3;
+    }
+    .alert code { font-family: var(--mono); font-size: 13px; color: var(--text); }
+
+    .steps {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 56px auto 0; max-width: 960px;
+      background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .step { background: var(--surface); padding: 22px; text-align: left; }
+    .step .num { font-family: var(--mono); color: var(--faint); font-size: 12px; }
+    .step h3 { margin: 6px 0 6px; font-size: 15px; font-weight: 600; }
+    .step p { margin: 0; color: var(--muted); font-size: 14px; }
+    .step .tag {
+      display: inline-block; margin-top: 12px; font-size: 12px; font-family: var(--mono); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px;
+    }
+
+    /* ---------- results screen ---------- */
+    .results-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .results-head h2 { margin: 0; font-size: 24px; letter-spacing: -.015em; }
+    .results-head .file { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+    .results-head .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-bottom: 24px;
+      background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .stat { background: var(--surface); padding: 16px 18px; }
+    .stat .k { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 7px; }
+    .stat .v { font-size: 24px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .player { padding: 12px; }
+    .player video { width: 100%; display: block; border-radius: 8px; background: #000; aspect-ratio: 16 / 9; }
+
+    .timeline-wrap { padding: 16px 4px 4px; }
+    .timeline-title { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; padding: 0 4px; }
+    .timeline-title .now { font-family: var(--mono); color: var(--text); }
+    .tl { display: grid; grid-template-columns: 74px 1fr; row-gap: 6px; align-items: center; }
+    .tl .lane-name { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; padding-left: 4px; }
+    .tl .lane { position: relative; height: 26px; background: var(--surface-2); border-radius: 6px; cursor: pointer; }
+    .tl .seg {
+      position: absolute; top: 4px; bottom: 4px; min-width: 5px; border-radius: 4px; opacity: .8;
+      border: 0; padding: 0; cursor: pointer; transition: opacity .15s;
+    }
+    .tl .seg:hover, .tl .seg.active { opacity: 1; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+    .tl .track { position: relative; grid-column: 2; }
+    .playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; border-radius: 2px; pointer-events: none; left: 0; }
+    .axis { grid-column: 2; position: relative; height: 18px; font-size: 11px; color: var(--faint); font-family: var(--mono); }
+    .axis span { position: absolute; transform: translateX(-50%); top: 2px; }
+    .axis span:first-child { transform: none; }
+    .axis span:last-child { transform: translateX(-100%); }
+    .lanes { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: 74px 1fr; row-gap: 6px; align-items: center; }
+    .lanes-overlay { position: absolute; top: 0; bottom: 0; left: 74px; right: 0; pointer-events: none; }
+
+    .side { display: flex; flex-direction: column; max-height: calc(100vh - 110px); position: sticky; top: 84px; }
+    .side-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); }
+    .side-head h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; display: flex; justify-content: space-between; }
+    .side-head h3 span { color: var(--muted); font-weight: 450; }
+    .filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+      background: transparent; border: 1px solid var(--border); font-size: 13px; color: var(--muted); white-space: nowrap;
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .chip[aria-pressed="true"] { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+    .chip em { font-style: normal; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+    .event-list { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; }
+    .event {
+      display: flex; gap: 12px; width: 100%; padding: 8px; border-radius: 10px; text-align: left;
+      background: transparent; border: 1px solid transparent; cursor: pointer; align-items: center;
+    }
+    .event:hover { background: var(--surface-2); }
+    .event.active { background: var(--accent-soft); border-color: rgba(79, 140, 255, .4); }
+    .event img, .event .noimg {
+      width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; flex: none; background: #000;
+    }
+    .event .body { min-width: 0; flex: 1; }
+    .event .title { font-weight: 600; text-transform: capitalize; display: flex; align-items: center; gap: 7px; }
+    .event .range { font-family: var(--mono); font-size: 12.5px; color: var(--text); margin-top: 2px; }
+    .event .sub { color: var(--muted); font-size: 12.5px; }
+    .empty { color: var(--muted); text-align: center; padding: 40px 16px; font-size: 14px; }
+
+    footer { border-top: 1px solid var(--border); color: var(--faint); font-size: 13px; }
+    footer div { max-width: 1240px; margin: 0 auto; padding: 20px 24px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+      .side { position: static; max-height: none; }
+      .event-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px; }
+    }
+    @media (max-width: 760px) {
+      main { padding: 24px 16px 56px; }
+      .topbar-inner { padding: 0 16px; }
+      .brand small { display: none; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat:last-child { grid-column: 1 / -1; }
+      .steps { grid-template-columns: 1fr; margin-top: 40px; }
+      .dropzone { min-height: 200px; }
+      .file-card { flex-wrap: wrap; }
+      .file-card video { width: 100%; }
+      .file-card .actions { width: 100%; }
+      .file-card .actions .btn { flex: 1; }
+      .results-head .actions { width: 100%; }
+      .results-head .actions .btn { flex: 1; }
+      .player { padding: 8px; }
+      .tl, .lanes { grid-template-columns: 58px 1fr; }
+      .lanes-overlay { left: 58px; }
+      .event-list { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 380px) {
+      .event img, .event .noimg { width: 92px; }
+      .stat .v { font-size: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./" aria-label="CCTV Eye home">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#4f8cff"/>
+        <path d="M6 16s4-7 10-7 10 7 10 7-4 7-10 7S6 16 6 16z" fill="none" stroke="#fff" stroke-width="2.2"/>
+        <circle cx="16" cy="16" r="3.2" fill="#fff"/>
+      </svg>
+      CCTV Eye
+      <small>Video analysis</small>
+    </a>
+    <nav class="nav">
+      <button class="btn" id="newTop" type="button" hidden>New analysis</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- upload -->
+  <section id="uploadView">
+    <div class="intro">
+      <div class="eyebrow"><b></b>FFmpeg · OpenCV · YOLOv8</div>
+      <h1>Find every person and vehicle in your footage</h1>
+      <p class="lead">Upload a recording and get a timeline of who and what appeared, with a snapshot of each moment. No need to watch hours of video.</p>
+
+      <label id="dropzone" class="dropzone" for="file">
+        <input type="file" id="file" accept="video/*,.mkv,.avi" hidden />
+        <div class="icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        </div>
+        <strong>Drop a video here, or <span class="link">browse</span></strong>
+        <span>MP4, MOV, AVI, MKV or WEBM</span>
+      </label>
+
+      <div id="fileCard" hidden>
+        <div class="file-card">
+          <video id="preview" muted playsinline preload="metadata"></video>
+          <div class="details">
+            <div class="name" id="fileName"></div>
+            <div class="meta" id="fileMeta"></div>
+          </div>
+          <div class="actions" id="fileActions">
+            <button class="btn" id="changeBtn" type="button">Change</button>
+            <button class="btn btn-primary" id="analyzeBtn" type="button">Analyze video</button>
+          </div>
+        </div>
+        <div class="progress" id="progress" hidden>
+          <div class="progress-head">
+            <span class="stage" id="stage">Uploading…</span>
+            <span class="time" id="elapsed">0:00</span>
+          </div>
+          <div class="bar" id="bar"><i></i></div>
+          <div class="hint" id="hint"></div>
+        </div>
+      </div>
+
+      <div class="alert" id="error" role="alert" hidden></div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="num">01</div>
+        <h3>Sample frames</h3>
+        <p>FFmpeg takes 2 frames per second from the video and resizes them for fast analysis.</p>
+        <span class="tag">FFmpeg</span>
+      </div>
+      <div class="step">
+        <div class="num">02</div>
+        <h3>Detect objects</h3>
+        <p>YOLOv8 finds people and vehicles in every frame. Duplicate boxes on the same object are removed.</p>
+        <span class="tag">YOLOv8 · IoU</span>
+      </div>
+      <div class="step">
+        <div class="num">03</div>
+        <h3>Build events</h3>
+        <p>Detections are joined over time into events, and OpenCV saves a snapshot of the clearest moment.</p>
+        <span class="tag">OpenCV</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- results -->
+  <section id="resultsView" hidden>
+    <div class="results-head">
+      <div>
+        <h2>Analysis results</h2>
+        <div class="file" id="resultFile"></div>
+      </div>
+      <div class="actions">
+        <a class="btn" id="reportBtn" download>Download report</a>
+        <button class="btn btn-primary" id="newBtn" type="button">New analysis</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Events</div><div class="v" id="sEvents">0</div></div>
+      <div class="stat"><div class="k"><i class="dot" style="background:var(--person)"></i>People</div><div class="v" id="sPeople">0</div></div>
+      <div class="stat"><div class="k"><i class="dot" style="background:var(--vehicle)"></i>Vehicles</div><div class="v" id="sVehicles">0</div></div>
+      <div class="stat"><div class="k">Video length</div><div class="v" id="sLength">0:00</div></div>
+      <div class="stat"><div class="k">Processed in</div><div class="v" id="sTime">0s</div></div>
+    </div>
+
+    <div class="layout">
+      <div class="panel player">
+        <video id="video" controls playsinline preload="metadata"></video>
+        <div class="timeline-wrap">
+          <div class="timeline-title"><span>Timeline · click to jump</span><span class="now" id="now">0:00</span></div>
+          <div class="tl">
+            <div class="lanes" id="lanes"></div>
+            <div class="axis" id="axis"></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel side">
+        <div class="side-head">
+          <h3>Events <span id="listCount"></span></h3>
+          <div class="filters" role="group" aria-label="Filter events">
+            <button class="chip" data-filter="all" aria-pressed="true">All <em id="cAll">0</em></button>
+            <button class="chip" data-filter="person" aria-pressed="false"><i class="dot" style="background:var(--person)"></i>People <em id="cPerson">0</em></button>
+            <button class="chip" data-filter="vehicle" aria-pressed="false"><i class="dot" style="background:var(--vehicle)"></i>Vehicles <em id="cVehicle">0</em></button>
+          </div>
+        </div>
+        <ul class="event-list" id="events"></ul>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>
+    <span>CCTV Eye · FFmpeg, OpenCV and YOLOv8</span>
+    <span>Videos are processed on this server only</span>
+  </div>
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  // fall back to the local server when the page is opened from disk
+  const SERVER = location.protocol.startsWith('http') ? '' : 'http://localhost:8000';
+  const ALLOWED = ['.mp4', '.avi', '.mov', '.mkv', '.webm'];
+  const VEHICLES = ['car', 'truck', 'bus', 'motorcycle', 'bicycle'];
+  const groupOf = (label) => (label === 'person' ? 'person' : 'vehicle');
+  const colorOf = (label) => (groupOf(label) === 'person' ? 'var(--person)' : 'var(--vehicle)');
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const sizeText = (b) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`);
+
+  let selectedFile = null;
+  let previewUrl = null;
+  let result = null;
+  let filter = 'all';
+
+  // ---------- file selection ----------
+  const dropzone = $('dropzone');
+  ['dragenter', 'dragover'].forEach((t) => dropzone.addEventListener(t, (e) => {
+    e.preventDefault(); dropzone.classList.add('dragging');
+  }));
+  ['dragleave', 'drop'].forEach((t) => dropzone.addEventListener(t, (e) => {
+    e.preventDefault(); dropzone.classList.remove('dragging');
+  }));
+  dropzone.addEventListener('drop', (e) => chooseFile(e.dataTransfer.files[0]));
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); }
+  });
+  dropzone.tabIndex = 0;
+  $('file').addEventListener('change', () => chooseFile($('file').files[0]));
+  $('changeBtn').addEventListener('click', () => $('file').click());
+
+  function chooseFile(file) {
+    if (!file) return;
+    const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+    if (!ALLOWED.includes(ext)) {
+      showError(`"${file.name}" is not a supported video. Please choose ${ALLOWED.join(', ')}.`);
+      return;
+    }
+    hideError();
+    selectedFile = file;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    const preview = $('preview');
+    preview.src = previewUrl + '#t=0.5';
+    $('fileName').textContent = file.name;
+    $('fileMeta').textContent = sizeText(file.size);
+    preview.onloadedmetadata = () => {
+      if (isFinite(preview.duration)) {
+        $('fileMeta').textContent = `${sizeText(file.size)} · ${clock(preview.duration)}`;
+      }
+    };
+    dropzone.hidden = true;
+    $('fileCard').hidden = false;
+  }
+
+  // ---------- upload ----------
+  $('analyzeBtn').addEventListener('click', analyze);
+
+  function analyze() {
+    if (!selectedFile) return;
+    hideError();
+    $('fileActions').hidden = true;
+    $('progress').hidden = false;
+    setStage('Uploading…', 0);
+
+    const videoLength = $('preview').duration;
+    const startedAt = Date.now();
+    const timer = setInterval(() => { $('elapsed').textContent = clock((Date.now() - startedAt) / 1000); }, 500);
+    $('elapsed').textContent = '0:00';
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', SERVER + '/analyze');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setStage(`Uploading… ${Math.round((e.loaded / e.total) * 100)}%`, e.loaded / e.total);
+    };
+    xhr.upload.onload = () => {
+      // server-side progress isn't reported, so show a rough estimate instead
+      let hint = 'Extracting frames, detecting objects and building events.';
+      if (isFinite(videoLength) && videoLength > 0) {
+        const low = Math.max(5, Math.round((videoLength / 60) * 15));
+        const high = Math.max(10, Math.round((videoLength / 60) * 25));
+        hint += ` Usually ${low}–${high} seconds for this video.`;
+      }
+      setStage('Analyzing video…', null, hint);
+    };
+    xhr.onload = () => {
+      clearInterval(timer);
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch (_) { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        showResults(data);
+      } else {
+        failed(data.detail || `Analysis failed (error ${xhr.status}).`);
+      }
+    };
+    xhr.onerror = () => {
+      clearInterval(timer);
+      failed('Cannot reach the server. Start it with <code>python -m uvicorn app:app --reload</code> and open <code>http://localhost:8000</code>.', true);
+    };
+    const body = new FormData();
+    body.append('file', selectedFile);
+    xhr.send(body);
+  }
+
+  function setStage(text, fraction, hint = '') {
+    $('stage').textContent = text;
+    $('hint').textContent = hint;
+    const bar = $('bar');
+    bar.classList.toggle('indeterminate', fraction === null);
+    bar.firstElementChild.style.width = fraction === null ? '' : `${fraction * 100}%`;
+  }
+
+  function failed(message, isHtml = false) {
+    $('progress').hidden = true;
+    $('fileActions').hidden = false;
+    showError(message, isHtml);
+  }
+  function showError(message, isHtml = false) {
+    const box = $('error');
+    if (isHtml) box.innerHTML = message; else box.textContent = message;
+    box.hidden = false;
+  }
+  function hideError() { $('error').hidden = true; }
+
+  // ---------- results ----------
+  function showResults(data) {
+    result = data;
+    const base = `${SERVER}/outputs/${data.id}/`;
+    const events = data.events;
+    const people = events.filter((e) => groupOf(e.label) === 'person').length;
+
+    $('resultFile').textContent = `${selectedFile.name} · ${data.frames_checked} frames checked`;
+    $('reportBtn').href = base + 'result.json';
+    $('reportBtn').download = `cctv-eye-report-${data.id}.json`;
+    $('sEvents').textContent = events.length;
+    $('sPeople').textContent = people;
+    $('sVehicles').textContent = events.length - people;
+    $('sLength').textContent = clock(data.duration);
+    $('sTime').textContent = `${data.processing_seconds}s`;
+    $('cAll').textContent = events.length;
+    $('cPerson').textContent = people;
+    $('cVehicle').textContent = events.length - people;
+
+    $('video').src = base + data.video;
+    drawTimeline(data);
+    filter = 'all';
+    document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.filter === 'all'));
+    drawEvents(base);
+
+    $('uploadView').hidden = true;
+    $('resultsView').hidden = false;
+    $('newTop').hidden = false;
+    window.scrollTo({ top: 0 });
+  }
+
+  function drawTimeline(data) {
+    const lanes = $('lanes');
+    lanes.innerHTML = '';
+    const pct = (s) => `${Math.min(100, (s / data.duration) * 100)}%`;
+
+    [['person', 'People'], ['vehicle', 'Vehicles']].forEach(([group, name]) => {
+      const label = document.createElement('div');
+      label.className = 'lane-name';
+      label.innerHTML = `<i class="dot" style="background:var(--${group})"></i>${name}`;
+      const lane = document.createElement('div');
+      lane.className = 'lane';
+      lane.addEventListener('click', (e) => {
+        if (e.target !== lane) return;
+        const r = lane.getBoundingClientRect();
+        jumpTo(((e.clientX - r.left) / r.width) * data.duration, false);
+      });
+      data.events.forEach((ev, i) => {
+        if (groupOf(ev.label) !== group) return;
+        const seg = document.createElement('button');
+        seg.className = 'seg';
+        seg.dataset.index = i;
+        seg.style.left = pct(ev.start);
+        seg.style.width = `${((ev.end - ev.start + 0.5) / data.duration) * 100}%`;
+        seg.style.background = colorOf(ev.label);
+        seg.title = `${ev.label} ${clock(ev.start)}–${clock(ev.end)}`;
+        seg.setAttribute('aria-label', seg.title);
+        seg.addEventListener('click', () => jumpTo(ev.start, false));
+        lane.appendChild(seg);
+      });
+      lanes.append(label, lane);
+    });
+
+    const overlay = document.createElement('div');
+    overlay.className = 'lanes-overlay';
+    overlay.innerHTML = '<div class="playhead" id="playhead"></div>';
+    lanes.appendChild(overlay);
+
+    const ticks = window.innerWidth < 500 ? 3 : 5;
+    $('axis').innerHTML = Array.from({ length: ticks }, (_, i) => {
+      const t = (data.duration * i) / (ticks - 1);
+      return `<span style="left:${(i / (ticks - 1)) * 100}%">${clock(t)}</span>`;
+    }).join('');
+  }
+
+  function drawEvents(base) {
+    const list = $('events');
+    list.innerHTML = '';
+    const shown = result.events
+      .map((ev, i) => ({ ev, i }))
+      .filter(({ ev }) => filter === 'all' || groupOf(ev.label) === filter);
+    $('listCount').textContent = `${shown.length}`;
+
+    if (!shown.length) {
+      list.innerHTML = `<li class="empty">${result.events.length ? 'No events in this filter.' : 'No people or vehicles were found in this video.'}</li>`;
+      return;
+    }
+    shown.forEach(({ ev, i }) => {
+      const li = document.createElement('li');
+      const count = ev.max_count > 1 ? ` · up to ${ev.max_count} at once` : '';
+      li.innerHTML = `
+        <button class="event" data-index="${i}">
+          ${ev.snapshot ? `<img src="${base + ev.snapshot}" alt="${ev.label} at ${clock(ev.best_time)}" loading="lazy">` : '<div class="noimg"></div>'}
+          <div class="body">
+            <div class="title"><i class="dot" style="background:${colorOf(ev.label)}"></i>${ev.label}</div>
+            <div class="range">${clock(ev.start)} – ${clock(ev.end)}</div>
+            <div class="sub">${Math.round(ev.best_confidence * 100)}% confidence${count}</div>
+          </div>
+        </button>`;
+      li.firstElementChild.addEventListener('click', () => jumpTo(ev.start, true));
+      list.appendChild(li);
+    });
+    highlightActive();
+  }
+
+  document.querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => {
+    filter = chip.dataset.filter;
+    document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c === chip));
+    drawEvents(`${SERVER}/outputs/${result.id}/`);
+  }));
+
+  // ---------- video sync ----------
+  function jumpTo(seconds, scrollToVideo) {
+    const video = $('video');
+    video.currentTime = Math.max(0, seconds);
+    video.play().catch(() => {});
+    if (scrollToVideo) {
+      const r = video.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > window.innerHeight) video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  $('video').addEventListener('timeupdate', () => {
+    if (!result) return;
+    const t = $('video').currentTime;
+    $('now').textContent = clock(t);
+    const head = $('playhead');
+    if (head) head.style.left = `${Math.min(100, (t / result.duration) * 100)}%`;
+    highlightActive();
+  });
+
+  function highlightActive() {
+    if (!result) return;
+    const t = $('video').currentTime;
+    const isActive = (i) => { const ev = result.events[i]; return t >= ev.start && t <= ev.end + 0.5; };
+    document.querySelectorAll('.event, .seg').forEach((el) => el.classList.toggle('active', isActive(+el.dataset.index)));
+  }
+
+  // ---------- reset ----------
+  function reset() {
+    $('video').pause();
+    $('video').removeAttribute('src');
+    result = null;
+    selectedFile = null;
+    $('file').value = '';
+    $('fileCard').hidden = true;
+    $('progress').hidden = true;
+    $('fileActions').hidden = false;
+    dropzone.hidden = false;
+    hideError();
+    $('resultsView').hidden = true;
+    $('uploadView').hidden = false;
+    $('newTop').hidden = true;
+    window.scrollTo({ top: 0 });
+  }
+  $('newBtn').addEventListener('click', reset);
+  $('newTop').addEventListener('click', reset);
+
+  // fewer axis labels on narrow screens
+  let lastNarrow = window.innerWidth < 500;
+  window.addEventListener('resize', () => {
+    const narrow = window.innerWidth < 500;
+    if (result && narrow !== lastNarrow) { lastNarrow = narrow; drawTimeline(result); highlightActive(); }
+  });
+</script>
+</body>
+</html>
