@@ -44,7 +44,7 @@ upload ──> FFmpeg ──> YOLOv8 ──>    dedup   ──> event aggregatio
 |---|---|
 | [YOLOv8](https://github.com/ultralytics/ultralytics) | Object detection |
 | [OpenCV](https://opencv.org/) | Reading video metadata, seeking, drawing boxes, saving images |
-| [FFmpeg](https://ffmpeg.org/) (via `imageio-ffmpeg`) | Decoding and sampling frames, transcoding |
+| [FFmpeg](https://ffmpeg.org/)  | Decoding and sampling frames, transcoding |
 | [FastAPI](https://fastapi.tiangolo.com/) | Web server and API |
 | HTML, CSS, JavaScript | Front end (no framework or build step) |
 | pytest | Tests |
