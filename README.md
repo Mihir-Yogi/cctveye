@@ -21,7 +21,7 @@ event to jump straight to that moment in the video.
 ## How it works
 
 ```
-upload ──> FFmpeg ──> YOLOv8 ──> dedup (IoU) ──> event aggregation ──> OpenCV snapshots
+upload ──> FFmpeg ──> YOLOv8 ──>    dedup   ──> event aggregation ──> OpenCV snapshots
            2 fps,     people &    one box per     join detections      boxes drawn on
            640 px     vehicles    object          over time            the best frame
 ```
@@ -42,10 +42,10 @@ upload ──> FFmpeg ──> YOLOv8 ──> dedup (IoU) ──> event aggregati
 
 | Part | Used for |
 |---|---|
-| [YOLOv8](https://github.com/ultralytics/ultralytics) (Ultralytics) | Object detection |
+| [YOLOv8](https://github.com/ultralytics/ultralytics) | Object detection |
 | [OpenCV](https://opencv.org/) | Reading video metadata, seeking, drawing boxes, saving images |
 | [FFmpeg](https://ffmpeg.org/) (via `imageio-ffmpeg`) | Decoding and sampling frames, transcoding |
-| [FastAPI](https://fastapi.tiangolo.com/) + Uvicorn | Web server and API |
+| [FastAPI](https://fastapi.tiangolo.com/) | Web server and API |
 | HTML, CSS, JavaScript | Front end (no framework or build step) |
 | pytest | Tests |
 
